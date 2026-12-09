@@ -8,20 +8,30 @@ on:
 jobs:
   ping-and-sync:
     runs-on: ubuntu-latest
+    env:
+      LARAVEL_API_URL: ${{ secrets.LARAVEL_API_URL }}
+      DJANGO_API_URL: ${{ secrets.DJANGO_API_URL }}
+      INTERNAL_SERVICE_KEY: ${{ secrets.INTERNAL_SERVICE_KEY }}
     steps:
       - name: Ping Laravel API health
-        if: ${{ secrets.LARAVEL_API_URL != '' }}
         run: |
-          curl -fsS --max-time 60 "${{ secrets.LARAVEL_API_URL }}/api/health"
+          if [ -n "$LARAVEL_API_URL" ]; then
+            curl -fsS --max-time 60 "${LARAVEL_API_URL}/api/health"
+            echo ""
+          fi
 
       - name: Ping Django Overdue Service health
-        if: ${{ secrets.DJANGO_API_URL != '' }}
         run: |
-          curl -fsS --max-time 60 "${{ secrets.DJANGO_API_URL }}/api/health/"
+          if [ -n "$DJANGO_API_URL" ]; then
+            curl -fsS --max-time 60 "${DJANGO_API_URL}/api/health/"
+            echo ""
+          fi
 
       - name: Trigger scheduled overdue sync
-        if: ${{ secrets.DJANGO_API_URL != '' && secrets.INTERNAL_SERVICE_KEY != '' }}
         run: |
-          curl -fsS --max-time 60 -X POST \
-            -H "X-Service-Key: ${{ secrets.INTERNAL_SERVICE_KEY }}" \
-            "${{ secrets.DJANGO_API_URL }}/api/overdue/sync/"
+          if [ -n "$DJANGO_API_URL" ] && [ -n "$INTERNAL_SERVICE_KEY" ]; then
+            curl -fsS --max-time 60 -X POST \
+              -H "X-Service-Key: ${INTERNAL_SERVICE_KEY}" \
+              "${DJANGO_API_URL}/api/overdue/sync/"
+            echo ""
+          fi
