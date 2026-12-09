@@ -22,18 +22,9 @@ class OverdueSyncResult:
 
 
 class OverdueTaskService:
-    """
-    Core business logic for overdue task detection, status transition enforcement,
-    and Admin-only overdue task closure.
-    """
-
     @staticmethod
     @transaction.atomic
     def sync_overdue_tasks() -> OverdueSyncResult:
-        """
-        Rule 1: Tasks past their due date and NOT marked as DONE (or CLOSED)
-        must automatically become OVERDUE.
-        """
         now = timezone.now()
         queryset = Task.objects.filter(
             due_date__lt=now,
@@ -56,9 +47,6 @@ class OverdueTaskService:
 
     @staticmethod
     def ensure_task_overdue_state(task: Task) -> Task:
-        """
-        Evaluates a single task immediately against the current timestamp.
-        """
         if task.is_past_due() and task.status != Task.STATUS_OVERDUE:
             task.status = Task.STATUS_OVERDUE
             task.updated_at = timezone.now()
@@ -68,13 +56,6 @@ class OverdueTaskService:
     @classmethod
     @transaction.atomic
     def update_task_status(cls, task: Task, new_status: str, actor: AppUser) -> Task:
-        """
-        Enforces all overdue business rules on status transitions:
-        - Automatically marks task OVERDUE if past due date and not DONE.
-        - Users can only update tasks assigned to them.
-        - Rule 2: OVERDUE tasks cannot return to IN_PROGRESS (WIP).
-        - Rule 3: Only Admins can close (CLOSED) overdue tasks.
-        """
         if not actor.is_admin and task.assigned_to_id != actor.id:
             raise DomainRuleError(
                 "You can only update the status of tasks assigned to you.",
@@ -91,24 +72,22 @@ class OverdueTaskService:
         }
         if new_status not in valid_targets:
             raise DomainRuleError(
-                f"Invalid target status '{new_status}'. Allowed: {', '.join(sorted(valid_targets))}.",
+                f"Invalid status '{new_status}'.",
                 status_code=422,
             )
 
         if task.status == Task.STATUS_CLOSED:
             raise DomainRuleError("Closed tasks cannot be modified.", status_code=422)
 
-        # Rule 2: Overdue tasks cannot return to IN_PROGRESS (WIP)
         if task.status == Task.STATUS_OVERDUE and new_status == Task.STATUS_IN_PROGRESS:
             raise DomainRuleError(
-                "Overdue tasks cannot return to IN_PROGRESS (WIP).",
+                "Overdue tasks cannot return to IN_PROGRESS.",
                 status_code=422,
             )
 
-        # Rule 3: Only Admins can close overdue tasks
         if new_status == Task.STATUS_CLOSED and not actor.is_admin:
             raise DomainRuleError(
-                "Only Admins can close overdue tasks.",
+                "Only admins can close overdue tasks.",
                 status_code=403,
             )
 
@@ -131,12 +110,9 @@ class OverdueTaskService:
     @classmethod
     @transaction.atomic
     def close_overdue_task(cls, task: Task, actor: AppUser) -> Task:
-        """
-        Rule 3: Only Admins can close overdue tasks.
-        """
         if not actor.is_admin:
             raise DomainRuleError(
-                "Only Admins can close overdue tasks.",
+                "Only admins can close overdue tasks.",
                 status_code=403,
             )
 
@@ -144,7 +120,7 @@ class OverdueTaskService:
 
         if task.status != Task.STATUS_OVERDUE:
             raise DomainRuleError(
-                f"Only OVERDUE tasks can be closed via this action. Current status: {task.status}.",
+                f"Only overdue tasks can be closed. Current status: {task.status}.",
                 status_code=422,
             )
 
