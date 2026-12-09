@@ -15,6 +15,10 @@ ALLOWED_HOSTS = [
     if host.strip()
 ]
 
+RENDER_HOSTNAME = os.getenv("RENDER_EXTERNAL_HOSTNAME")
+if RENDER_HOSTNAME and RENDER_HOSTNAME not in ALLOWED_HOSTS:
+    ALLOWED_HOSTS.append(RENDER_HOSTNAME)
+
 INSTALLED_APPS = [
     "django.contrib.contenttypes",
     "django.contrib.auth",
@@ -50,6 +54,12 @@ if TESTING or DB_ENGINE == "sqlite":
         os.getenv("DJANGO_MANAGED_TABLES", "false").lower() in ("1", "true", "yes")
     )
 else:
+    mysql_options = {
+        "charset": "utf8mb4",
+    }
+    if os.getenv("DB_SSL_REQUIRED", "false").lower() in ("1", "true", "yes"):
+        mysql_options["ssl"] = {"ca": os.getenv("DB_SSL_CA", "/etc/ssl/certs/ca-certificates.crt")}
+
     DATABASES = {
         "default": {
             "ENGINE": "django.db.backends.mysql",
@@ -58,9 +68,7 @@ else:
             "PASSWORD": os.getenv("DB_PASSWORD", ""),
             "HOST": os.getenv("DB_HOST", "127.0.0.1"),
             "PORT": os.getenv("DB_PORT", "3306"),
-            "OPTIONS": {
-                "charset": "utf8mb4",
-            },
+            "OPTIONS": mysql_options,
         }
     }
     USE_MANAGED_TABLES = os.getenv("DJANGO_MANAGED_TABLES", "false").lower() in ("1", "true", "yes")

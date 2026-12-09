@@ -1,0 +1,27 @@
+name: Overdue Sync & Keep-Alive
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+jobs:
+  ping-and-sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping Laravel API health
+        if: ${{ secrets.LARAVEL_API_URL != '' }}
+        run: |
+          curl -fsS --max-time 60 "${{ secrets.LARAVEL_API_URL }}/api/health"
+
+      - name: Ping Django Overdue Service health
+        if: ${{ secrets.DJANGO_API_URL != '' }}
+        run: |
+          curl -fsS --max-time 60 "${{ secrets.DJANGO_API_URL }}/api/health/"
+
+      - name: Trigger scheduled overdue sync
+        if: ${{ secrets.DJANGO_API_URL != '' && secrets.INTERNAL_SERVICE_KEY != '' }}
+        run: |
+          curl -fsS --max-time 60 -X POST \
+            -H "X-Service-Key: ${{ secrets.INTERNAL_SERVICE_KEY }}" \
+            "${{ secrets.DJANGO_API_URL }}/api/overdue/sync/"
