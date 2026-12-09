@@ -58,7 +58,11 @@ else:
         "charset": "utf8mb4",
     }
     if os.getenv("DB_SSL_REQUIRED", "false").lower() in ("1", "true", "yes"):
-        mysql_options["ssl"] = {"ca": os.getenv("DB_SSL_CA", "/etc/ssl/certs/ca-certificates.crt")}
+        verify_ssl = os.getenv("DB_SSL_VERIFY", "true").lower() in ("1", "true", "yes")
+        if verify_ssl:
+            mysql_options["ssl"] = {"ca": os.getenv("DB_SSL_CA", "/etc/ssl/certs/ca-certificates.crt")}
+        else:
+            mysql_options["ssl"] = {"check_hostname": False, "verify_mode": "none"}
 
     DATABASES = {
         "default": {
