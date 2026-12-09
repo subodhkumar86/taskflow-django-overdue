@@ -106,5 +106,6 @@ REST_FRAMEWORK = {
     "DEFAULT_RENDERER_CLASSES": [
         "rest_framework.renderers.JSONRenderer",
     ],
+    "EXCEPTION_HANDLER": "tasks_overdue.exceptions.custom_exception_handler",
     "UNAUTHENTICATED_USER": None,
 }

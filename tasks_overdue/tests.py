@@ -129,3 +129,13 @@ class OverdueTaskHandlingTests(TestCase):
         self.assertEqual(response.status_code, 200)
         ids = [item["id"] for item in response.json()["data"]]
         self.assertIn(past_task.id, ids)
+
+    def test_unauthenticated_returns_401_and_404_uses_standard_json(self):
+        unauth = self.client.get("/api/overdue/tasks/")
+        self.assertEqual(unauth.status_code, 401)
+        self.assertFalse(unauth.json()["success"])
+
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {self.admin_token}")
+        missing = self.client.post("/api/overdue/tasks/999999/close/")
+        self.assertEqual(missing.status_code, 404)
+        self.assertFalse(missing.json()["success"])

@@ -33,6 +33,9 @@ class ServiceOrSanctumAuthentication(authentication.BaseAuthentication):
        directly against the shared `personal_access_tokens` MySQL table.
     """
 
+    def authenticate_header(self, request) -> str:
+        return "Bearer"
+
     def authenticate(self, request) -> Optional[Tuple[object, str]]:
         service_key = request.headers.get("X-Service-Key")
         if service_key:
