@@ -16,21 +16,27 @@ jobs:
       - name: Ping Laravel API health
         run: |
           if [ -n "$LARAVEL_API_URL" ]; then
-            curl -fsS --max-time 60 "${LARAVEL_API_URL}/api/health"
+            curl -fsSL --connect-timeout 15 --max-time 90 \
+              --retry 5 --retry-delay 10 --retry-all-errors \
+              "${LARAVEL_API_URL}/api/health"
             echo ""
           fi
 
       - name: Ping Django Overdue Service health
         run: |
           if [ -n "$DJANGO_API_URL" ]; then
-            curl -fsS --max-time 60 "${DJANGO_API_URL}/api/health/"
+            curl -fsSL --connect-timeout 15 --max-time 90 \
+              --retry 5 --retry-delay 10 --retry-all-errors \
+              "${DJANGO_API_URL}/api/health/"
             echo ""
           fi
 
       - name: Trigger scheduled overdue sync
         run: |
           if [ -n "$DJANGO_API_URL" ] && [ -n "$INTERNAL_SERVICE_KEY" ]; then
-            curl -fsS --max-time 60 -X POST \
+            curl -fsSL --connect-timeout 15 --max-time 90 \
+              --retry 5 --retry-delay 10 --retry-all-errors \
+              -X POST \
               -H "X-Service-Key: ${INTERNAL_SERVICE_KEY}" \
               "${DJANGO_API_URL}/api/overdue/sync/"
             echo ""
