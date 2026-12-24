@@ -2,7 +2,7 @@ name: Overdue Sync & Keep-Alive
 
 on:
   schedule:
-    - cron: "*/10 * * * *"
+    - cron: "*/5 * * * *"
   workflow_dispatch:
 
 jobs:
@@ -15,29 +15,60 @@ jobs:
     steps:
       - name: Ping Laravel API health
         run: |
-          if [ -n "$LARAVEL_API_URL" ]; then
-            curl -fsSL --connect-timeout 15 --max-time 90 \
-              --retry 5 --retry-delay 10 --retry-all-errors \
-              "${LARAVEL_API_URL}/api/health"
-            echo ""
+          if [ -z "$LARAVEL_API_URL" ]; then
+            echo "LARAVEL_API_URL not set, skipping."
+            exit 0
           fi
+          for i in $(seq 1 12); do
+            STATUS=$(curl -sS -o /tmp/laravel_health.txt -w "%{http_code}" --connect-timeout 15 --max-time 30 "${LARAVEL_API_URL}/api/health" || echo "000")
+            echo "Attempt $i: HTTP $STATUS"
+            if [ "$STATUS" = "200" ]; then
+              cat /tmp/laravel_health.txt
+              echo ""
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "Laravel API failed to become healthy after 12 attempts."
+          exit 1
 
       - name: Ping Django Overdue Service health
         run: |
-          if [ -n "$DJANGO_API_URL" ]; then
-            curl -fsSL --connect-timeout 15 --max-time 90 \
-              --retry 5 --retry-delay 10 --retry-all-errors \
-              "${DJANGO_API_URL}/api/health/"
-            echo ""
+          if [ -z "$DJANGO_API_URL" ]; then
+            echo "DJANGO_API_URL not set, skipping."
+            exit 0
           fi
+          for i in $(seq 1 12); do
+            STATUS=$(curl -sS -o /tmp/django_health.txt -w "%{http_code}" --connect-timeout 15 --max-time 30 "${DJANGO_API_URL}/api/health/" || echo "000")
+            echo "Attempt $i: HTTP $STATUS"
+            if [ "$STATUS" = "200" ]; then
+              cat /tmp/django_health.txt
+              echo ""
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "Django Overdue Service failed to become healthy after 12 attempts."
+          exit 1
 
       - name: Trigger scheduled overdue sync
         run: |
-          if [ -n "$DJANGO_API_URL" ] && [ -n "$INTERNAL_SERVICE_KEY" ]; then
-            curl -fsSL --connect-timeout 15 --max-time 90 \
-              --retry 5 --retry-delay 10 --retry-all-errors \
+          if [ -z "$DJANGO_API_URL" ] || [ -z "$INTERNAL_SERVICE_KEY" ]; then
+            echo "Missing DJANGO_API_URL or INTERNAL_SERVICE_KEY, skipping."
+            exit 0
+          fi
+          for i in $(seq 1 6); do
+            STATUS=$(curl -sS -o /tmp/sync_resp.txt -w "%{http_code}" --connect-timeout 15 --max-time 30 \
               -X POST \
               -H "X-Service-Key: ${INTERNAL_SERVICE_KEY}" \
-              "${DJANGO_API_URL}/api/overdue/sync/"
-            echo ""
-          fi
+              "${DJANGO_API_URL}/api/overdue/sync/" || echo "000")
+            echo "Sync attempt $i: HTTP $STATUS"
+            if [ "$STATUS" = "200" ]; then
+              cat /tmp/sync_resp.txt
+              echo ""
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "Overdue sync failed after 6 attempts."
+          exit 1
